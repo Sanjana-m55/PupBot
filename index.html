@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PupBot AI - Advanced Virtual Companion</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+        
+        #container {
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #chat-panel {
+            width: 400px;
+            background: rgba(0, 0, 0, 0.9);
+            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            box-shadow: -10px 0 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .panel-header {
+            padding: 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            background: linear-gradient(45deg, rgba(255, 107, 107, 0.1), rgba(78, 205, 196, 0.1));
+        }
+        
+        .panel-header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: shimmer 3s infinite;
+        }
+        
+        @keyframes shimmer {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .status-item {
+            background: rgba(76, 175, 80, 0.2);
+            padding: 8px;
+            border-radius: 8px;
+            font-size: 11px;
+            border: 1px solid rgba(76, 175, 80, 0.3);
+            text-align: center;
+        }
+        
+        .status-energy { border-color: rgba(255, 193, 7, 0.6); background: rgba(255, 193, 7, 0.2); }
+        .status-mood { border-color: rgba(233, 30, 99, 0.6); background: rgba(233, 30, 99, 0.2); }
+        .status-activity { border-color: rgba(103, 58, 183, 0.6); background: rgba(103, 58, 183, 0.2); }
+        
+        #chat-history {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            max-height: 350px;
+        }
+        
+        .chat-message {
+            margin-bottom: 16px;
+            animation: slideInLeft 0.4s ease;
+        }
+        
+        .user-message {
+            background: rgba(255, 107, 107, 0.25);
+            padding: 14px;
+            border-radius: 16px 16px 4px 16px;
+            border-left: 4px solid #ff6b6b;
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.2);
+        }
+        
+        .dog-message {
+            background: rgba(78, 205, 196, 0.25);
+            padding: 14px;
+            border-radius: 16px 16px 16px 4px;
+            border-left: 4px solid #4ecdc4;
+            margin-left: 24px;
+            box-shadow: 0 4px 12px rgba(78, 205, 196, 0.2);
+        }
+        
+        .message-time {
+            font-size: 10px;
+            opacity: 0.7;
+            margin-top: 6px;
+        }
+        
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .input-section {
+            padding: 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.3);
+        }
+        
+        .input-group {
+            margin-bottom: 18px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #fff;
+        }
+        
+        #text-command {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        #text-command::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        #text-command:focus {
+            outline: none;
+            border-color: #4ecdc4;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(78, 205, 196, 0.3);
+        }
+        
+        .button-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            flex: 1;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        button:active {
+            transform: translateY(-1px);
+        }
+        
+        #voice-btn {
+            background: linear-gradient(45deg, #fa7671, #ffa726);
+        }
+        
+        #voice-btn.listening {
+            background: linear-gradient(45deg, #4caf50, #81c784);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+        }
+        
+        .quick-commands {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 18px;
+        }
+        
+        .quick-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 12px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        
+        .quick-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .customization {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .color-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        
+        .brown-btn { background: linear-gradient(45deg, #D2691E, #A0522D); }
+        .black-btn { background: linear-gradient(45deg, #2C2C2C, #1a1a1a); }
+        .white-btn { background: linear-gradient(45deg, #FFF8DC, #F5F5F5); color: #333; }
+        .golden-btn { background: linear-gradient(45deg, #DAA520, #B8860B); }
+        
+        .environment-section {
+            margin-top: 18px;
+        }
+        
+        .environment-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .env-btn {
+            flex: 1;
+            padding: 8px;
+            font-size: 11px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+        }
+        
+        .park-btn { background: linear-gradient(45deg, #4CAF50, #8BC34A); }
+        .home-btn { background: linear-gradient(45deg, #FF9800, #FFC107); }
+        .beach-btn { background: linear-gradient(45deg, #03A9F4, #00BCD4); }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+        
+        .voice-indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 18px;
+            border-radius: 25px;
+            font-size: 14px;
+            opacity: 0;
+            transition: all 0.3s;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .voice-indicator.active {
+            opacity: 1;
+            transform: scale(1.05);
+        }
+        
+        .loading-spinner {
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 2px solid #4ecdc4;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-left: 8px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .connection-status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(76, 175, 80, 0.9);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .connection-status.disconnected {
+            background: rgba(244, 67, 54, 0.9);
+        }
+        
+        .personality-display {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 10px;
+            margin-top: 10px;
+            font-size: 11px;
+        }
+        
+        .personality-bar {
+            background: rgba(255, 255, 255, 0.2);
+            height: 6px;
+            border-radius: 3px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+        
+        .personality-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4);
+            transition: width 0.5s ease;
+            border-radius: 3px;
+        }
+        
+        .happiness-bar-80 {
+            width: 80%;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-container">
+            <div class="connection-status" id="connection-status">🟢 Connected to AI</div>
+            <div class="voice-indicator" id="voice-indicator">🎤 Listening...</div>
+        </div>
+        
+        <div id="chat-panel">
+            <div class="panel-header">
+                <h1>🐕 PupBot AI - Virtual Companion</h1>
+                <div class="status-grid">
+                    <div class="status-item status-energy" id="energy-status">Energy: 100%</div>
+                    <div class="status-item status-mood" id="mood-status">Mood: Happy</div>
+                    <div class="status-item status-activity" id="activity-status">Activity: Idle</div>
+                    <div class="status-item" id="interaction-count">Interactions: 0</div>
+                </div>
+                <div class="personality-display">
+                    <div>Happiness Level</div>
+                    <div class="personality-bar">
+                        <div class="personality-fill happiness-bar-80" id="happiness-bar"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="chat-history"></div>
+            
+            <div class="input-section">
+                <div class="input-group">
+                    <label for="text-command">💬 Talk to Your AI Puppy:</label>
+                    <input type="text" id="text-command" placeholder="Try: 'sit like a good dog', 'dance for me', 'you're amazing'...">
+                    <div class="button-row">
+                        <button onclick="processTextCommand()">Send</button>
+                        <button id="voice-btn" onclick="toggleVoiceRecognition()">🎤 Voice</button>
+                    </div>
+                </div>
+                
+                <div class="quick-commands">
+                    <button class="quick-btn" onclick="quickCommand('sit')">Sit Pretty</button>
+                    <button class="quick-btn" onclick="quickCommand('jump')">Super Jump</button>
+                    <button class="quick-btn" onclick="quickCommand('run')">Zoom Around</button>
+                    <button class="quick-btn" onclick="quickCommand('bark')">Speak Up</button>
+                    <button class="quick-btn" onclick="quickCommand('clap')">Clap Paws</button>
+                    <button class="quick-btn" onclick="quickCommand('dance')">Dance Party</button>
+                    <button class="quick-btn" onclick="quickCommand('roll')">Roll Over</button>
+                    <button class="quick-btn" onclick="quickCommand('sleep')">Sleepy Time</button>
+                </div>
+                
+                <div class="customization">
+                    <label>🎨 Puppy Appearance:</label>
+                    <div class="color-grid">
+                        <button class="color-btn brown-btn" onclick="changeDogColor('brown')">Chocolate</button>
+                        <button class="color-btn black-btn" onclick="changeDogColor('black')">Midnight</button>
+                        <button class="color-btn white-btn" onclick="changeDogColor('white')">Snow</button>
+                        <button class="color-btn golden-btn" onclick="changeDogColor('golden')">Golden</button>
+                    </div>
+                </div>
+                
+                <div class="environment-section">
+                    <label>🌍 Environment:</label>
+                    <div class="environment-controls">
+                        <button class="env-btn park-btn" onclick="changeEnvironment('park')">Park</button>
+                        <button class="env-btn home-btn" onclick="changeEnvironment('home')">Home</button>
+                        <button class="env-btn beach-btn" onclick="changeEnvironment('beach')">Beach</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let scene, camera, renderer, dog, dogGroup;
+        let currentAnimation = 'idle';
+        let isListening = false;
+        let recognition = null;
+        let speechSynthesis = window.speechSynthesis;
+        let isConnectedToBackend = false;
+        let animationMixer, clock;
+        
+        // Enhanced dog memory and personality
+        let dogPersonality = {
+            energy: 100,
+            happiness: 80,
+            mood: 'happy',
+            interactions: 0,
+            currentActivity: 'idle',
+            name: 'PupBot'
+        };
+        
+        // Real-time animation states
+        let animationStates = {
+            isClapping: false,
+            isDancing: false,
+            isRunning: false,
+            tailWagIntensity: 1,
+            headBobbing: false,
+            isJumping: false,
+            isSleeping: false,
+            isRolling: false,
+            earFlapping: false,
+            bodyBouncing: false,
+            breathingPhase: 0,
+            eyeBlinkTimer: 0,
+            tailWagPhase: 0
+        };
+        
+        // Initialize the enhanced app
+        init();
+        animate();
+        setupVoiceRecognition();
+        connectToBackend();
+        startAutonomousBehavior();
+        
+        function init() {
+            // Create scene with enhanced visuals
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            clock = new THREE.Clock();
+            
+            // Enhanced fog for atmosphere
+            scene.fog = new THREE.Fog(0x87CEEB, 8, 40);
+            
+            // Create camera with better positioning
+            camera = new THREE.PerspectiveCamera(75, (window.innerWidth - 400) / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 3, 7);
+            
+            // Create enhanced renderer
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth - 400, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.physicallyCorrectLights = true;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Enhanced lighting system
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            directionalLight.position.set(15, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 4096;
+            directionalLight.shadow.mapSize.height = 4096;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 50;
+            directionalLight.shadow.camera.left = -20;
+            directionalLight.shadow.camera.right = 20;
+            directionalLight.shadow.camera.top = 20;
+            directionalLight.shadow.camera.bottom = -20;
+            scene.add(directionalLight);
+            
+            // Add rim lighting for puppy
+            const rimLight = new THREE.DirectionalLight(0x4ecdc4, 0.3);
+            rimLight.position.set(-10, 5, -10);
+            scene.add(rimLight);
+            
+            // Create enhanced environment
+            createEnvironment('park');
+            
+            // Create super cute puppy
+            createEnhancedDog();
+            
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+        }
+        
+        function createEnvironment(type) {
+            // Clear existing environment but keep lights and dog
+            const objectsToKeep = [];
+            scene.traverse((child) => {
+                if (child.type === 'AmbientLight' || 
+                    child.type === 'DirectionalLight' || 
+                    child === dogGroup) {
+                    objectsToKeep.push(child);
+                }
+            });
+            
+            scene.clear();
+            objectsToKeep.forEach(obj => scene.add(obj));
+            
+            if (type === 'park') {
+                // Enhanced grass ground with texture-like appearance
+                const groundGeometry = new THREE.PlaneGeometry(40, 40, 32, 32);
+                const groundMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0x90EE90,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                
+                // Add grass-like bumps
+                const vertices = groundGeometry.attributes.position.array;
+                for (let i = 0; i < vertices.length; i += 3) {
+                    vertices[i + 2] = Math.random() * 0.1;
+                }
+                groundGeometry.attributes.position.needsUpdate = true;
+                groundGeometry.computeVertexNormals();
+                
+                scene.add(ground);
+                
+                // Enhanced trees with better shapes
+                for (let i = 0; i < 10; i++) {
+                    const treeGroup = new THREE.Group();
+                    
+                    // Tree trunk with texture-like variation
+                    const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.4, 3, 12);
+                    const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                    trunk.position.y = 1.5;
+                    trunk.castShadow = true;
+                    treeGroup.add(trunk);
+                    
+                    // Multi-layered leaves for fuller appearance
+                    for (let j = 0; j < 3; j++) {
+                        const leavesGeometry = new THREE.SphereGeometry(1.2 + j * 0.3, 16, 16);
+                        const leavesMaterial = new THREE.MeshLambertMaterial({ 
+                            color: new THREE.Color().setHSL(0.25 + Math.random() * 0.1, 0.8, 0.4 + Math.random() * 0.2)
+                        });
+                        const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
+                        leaves.position.y = 3 + j * 0.2;
+                        leaves.scale.setScalar(1 - j * 0.15);
+                        leaves.castShadow = true;
+                        treeGroup.add(leaves);
+                    }
+                    
+                    // Position trees in natural arrangement
+                    const angle = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
+                    const radius = 12 + Math.random() * 6;
+                    treeGroup.position.x = Math.cos(angle) * radius;
+                    treeGroup.position.z = Math.sin(angle) * radius;
+                    scene.add(treeGroup);
+                }
+                
+                // Enhanced flowers with stems
+                for (let i = 0; i < 20; i++) {
+                    const flowerGroup = new THREE.Group();
+                    
+                    // Flower stem
+                    const stemGeometry = new THREE.CylinderGeometry(0.02, 0.03, 0.3, 8);
+                    const stemMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+                    const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+                    stem.position.y = 0.15;
+                    flowerGroup.add(stem);
+                    
+                    // Flower petals
+                    const petalGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+                    const colors = [0xFF69B4, 0xFF1493, 0xFFB6C1, 0xFFA07A, 0x9370DB, 0x20B2AA];
+                    const flowerColor = colors[Math.floor(Math.random() * colors.length)];
+                    
+                    for (let p = 0; p < 6; p++) {
+                        const petal = new THREE.Mesh(petalGeometry, new THREE.MeshLambertMaterial({ color: flowerColor }));
+                        const angle = (p / 6) * Math.PI * 2;
+                        petal.position.set(Math.cos(angle) * 0.1, 0.3, Math.sin(angle) * 0.1);
+                        flowerGroup.add(petal);
+                    }
+                    
+                    // Center
+                    const center = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.04, 8, 8),
+                        new THREE.MeshLambertMaterial({ color: 0xFFD700 })
+                    );
+                    center.position.y = 0.3;
+                    flowerGroup.add(center);
+                    
+                    flowerGroup.position.set(
+                        (Math.random() - 0.5) * 16,
+                        0,
+                        (Math.random() - 0.5) * 16
+                    );
+                    scene.add(flowerGroup);
+                }
+                
+                scene.background = new THREE.Color(0x87CEEB);
+            }
+            
+            else if (type === 'home') {
+                // Wooden floor
+                const floorGeometry = new THREE.PlaneGeometry(20, 20);
+                const floorMaterial = new THREE.MeshLambertMaterial({ color: 0xDEB887 });
+                const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                scene.add(floor);
+                
+                // Walls
+                const wallMaterial = new THREE.MeshLambertMaterial({ color: 0xF5F5DC });
+                
+                // Back wall
+                const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), wallMaterial);
+                backWall.position.set(0, 4, -10);
+                scene.add(backWall);
+                
+                // Side walls
+                const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 8), wallMaterial);
+                leftWall.rotation.y = Math.PI / 2;
+                leftWall.position.set(-10, 4, 0);
+                scene.add(leftWall);
+                
+                // Furniture
+                const sofaGeometry = new THREE.BoxGeometry(3, 1, 1.5);
+                const sofaMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                const sofa = new THREE.Mesh(sofaGeometry, sofaMaterial);
+                sofa.position.set(-3, 0.5, -8);
+                sofa.castShadow = true;
+                scene.add(sofa);
+                
+                scene.background = new THREE.Color(0xF0F8FF);
+            }
+            
+            else if (type === 'beach') {
+                // Sandy ground
+                const sandGeometry = new THREE.PlaneGeometry(50, 50, 40, 40);
+                const sandMaterial = new THREE.MeshLambertMaterial({ color: 0xF4A460 });
+                const sand = new THREE.Mesh(sandGeometry, sandMaterial);
+                sand.rotation.x = -Math.PI / 2;
+                sand.receiveShadow = true;
+                
+                // Add sand texture variation
+                const sandVertices = sandGeometry.attributes.position.array;
+                for (let i = 0; i < sandVertices.length; i += 3) {
+                    sandVertices[i + 2] = Math.random() * 0.15;
+                }
+                sandGeometry.attributes.position.needsUpdate = true;
+                scene.add(sand);
+                
+                // Ocean
+                const oceanGeometry = new THREE.PlaneGeometry(50, 20);
+                const oceanMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0x006994, 
+                    transparent: true, 
+                    opacity: 0.8 
+                });
+                const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
+                ocean.rotation.x = -Math.PI / 2;
+                ocean.position.z = 15;
+                scene.add(ocean);
+                
+                // Palm trees
+                for (let i = 0; i < 5; i++) {
+                    const palmGroup = new THREE.Group();
+                    
+                    // Palm trunk
+                    const trunkGeometry = new THREE.CylinderGeometry(0.2, 0.3, 4, 12);
+                    const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                    const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+                    trunk.position.y = 2;
+                    trunk.rotation.z = (Math.random() - 0.5) * 0.3;
+                    palmGroup.add(trunk);
+                    
+                    // Palm fronds
+                    for (let j = 0; j < 8; j++) {
+                        const frondGeometry = new THREE.CylinderGeometry(0.02, 0.08, 2, 8);
+                        const frondMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+                        const frond = new THREE.Mesh(frondGeometry, frondMaterial);
+                        const angle = (j / 8) * Math.PI * 2;
+                        frond.position.set(Math.cos(angle) * 0.5, 4.5, Math.sin(angle) * 0.5);
+                        frond.rotation.z = angle + Math.PI / 2;
+                        frond.rotation.x = -0.3;
+                        palmGroup.add(frond);
+                    }
+                    
+                    palmGroup.position.set(
+                        (Math.random() - 0.5) * 30,
+                        0,
+                        -5 + Math.random() * 10
+                    );
+                    scene.add(palmGroup);
+                }
+                
+                scene.background = new THREE.Color(0x87CEEB);
+            }
+        }
+        
+        function createEnhancedDog() {
+            dogGroup = new THREE.Group();
+            
+            // Super cute chubby puppy body with better proportions
+            const bodyGeometry = new THREE.SphereGeometry(0.7, 24, 24);
+            bodyGeometry.scale(1.4, 1.0, 1.2);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xD2691E,
+                shininess: 30,
+                specular: 0x111111
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.set(0, 0.8, 0);
+            body.castShadow = true;
+            dogGroup.add(body);
+            
+            // Adorable oversized puppy head
+            const headGeometry = new THREE.SphereGeometry(0.6, 20, 20);
+            headGeometry.scale(1.1, 1.0, 1.0);
+            const headMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xD2691E,
+                shininess: 30,
+                specular: 0x111111
+            });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.set(0.9, 1.3, 0);
+            head.castShadow = true;
+            dogGroup.add(head);
+            
+            // Enhanced cute snout
+            const snoutGeometry = new THREE.SphereGeometry(0.28, 16, 16);
+            snoutGeometry.scale(1.5, 0.8, 1.0);
+            const snoutMaterial = new THREE.MeshPhongMaterial({ color: 0xCD853F });
+            const snout = new THREE.Mesh(snoutGeometry, snoutMaterial);
+            snout.position.set(1.25, 1.15, 0);
+            dogGroup.add(snout);
+            
+            // Shiny black nose
+            const noseGeometry = new THREE.SphereGeometry(0.1, 12, 12);
+            const noseMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x000000,
+                shininess: 100,
+                specular: 0x666666
+            });
+            const nose = new THREE.Mesh(noseGeometry, noseMaterial);
+            nose.position.set(1.38, 1.18, 0);
+            dogGroup.add(nose);
+            
+            // Big expressive cartoon eyes
+            const eyeGeometry = new THREE.SphereGeometry(0.18, 16, 16);
+            const eyeMaterial = new THREE.MeshPhongMaterial({ color: 0x000000 });
+            
+            const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            leftEye.position.set(1.1, 1.35, -0.25);
+            dogGroup.add(leftEye);
+            
+            const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+            rightEye.position.set(1.1, 1.35, 0.25);
+            dogGroup.add(rightEye);
+            
+            // Enhanced eye shine with multiple highlights
+            const shineGeometry = new THREE.SphereGeometry(0.06, 12, 12);
+            const shineMaterial = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+            
+            const leftShine = new THREE.Mesh(shineGeometry, shineMaterial);
+            leftShine.position.set(1.18, 1.42, -0.22);
+            dogGroup.add(leftShine);
+            
+            const rightShine = new THREE.Mesh(shineGeometry, shineMaterial);
+            rightShine.position.set(1.18, 1.42, 0.22);
+            dogGroup.add(rightShine);
+            
+            // Small secondary shine for extra cuteness
+            const smallShineGeometry = new THREE.SphereGeometry(0.03, 8, 8);
+            const leftSmallShine = new THREE.Mesh(smallShineGeometry, shineMaterial);
+            leftSmallShine.position.set(1.15, 1.38, -0.28);
+            dogGroup.add(leftSmallShine);
+            
+            const rightSmallShine = new THREE.Mesh(smallShineGeometry, shineMaterial);
+            rightSmallShine.position.set(1.15, 1.38, 0.28);
+            dogGroup.add(rightSmallShine);
+            
+            // Super floppy puppy ears with inner ear color
+            const earGeometry = new THREE.SphereGeometry(0.35, 16, 16);
+            earGeometry.scale(0.8, 2.0, 0.5);
+            const earMaterial = new THREE.MeshPhongMaterial({ color: 0xA0522D });
+            
+            const leftEar = new THREE.Mesh(earGeometry, earMaterial);
+            leftEar.position.set(0.4, 1.6, -0.4);
+            leftEar.rotation.set(0.5, 0, -0.7);
+            leftEar.castShadow = true;
+            dogGroup.add(leftEar);
+            
+            const rightEar = new THREE.Mesh(earGeometry, earMaterial);
+            rightEar.position.set(0.4, 1.6, 0.4);
+            rightEar.rotation.set(0.5, 0, 0.7);
+            rightEar.castShadow = true;
+            dogGroup.add(rightEar);
+            
+            // Inner ear pink
+            const innerEarGeometry = new THREE.SphereGeometry(0.15, 12, 12);
+            innerEarGeometry.scale(0.6, 1.5, 0.3);
+            const innerEarMaterial = new THREE.MeshPhongMaterial({ color: 0xFFB6C1 });
+            
+            const leftInnerEar = new THREE.Mesh(innerEarGeometry, innerEarMaterial);
+            leftInnerEar.position.set(0.45, 1.55, -0.35);
+            leftInnerEar.rotation.set(0.5, 0, -0.7);
+            dogGroup.add(leftInnerEar);
+            
+            const rightInnerEar = new THREE.Mesh(innerEarGeometry, innerEarMaterial);
+            rightInnerEar.position.set(0.45, 1.55, 0.35);
+            rightInnerEar.rotation.set(0.5, 0, 0.7);
+            dogGroup.add(rightInnerEar);
+            
+            // Ultra fluffy tail with gradient effect
+            const tailGeometry = new THREE.SphereGeometry(0.22, 16, 16);
+            tailGeometry.scale(0.8, 2.5, 0.8);
+            const tailMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xD2691E,
+                shininess: 20
+            });
+            const tail = new THREE.Mesh(tailGeometry, tailMaterial);
+            tail.position.set(-0.9, 1.1, 0);
+            tail.rotation.set(0, 0, 0.8);
+            tail.castShadow = true;
+            dogGroup.add(tail);
+            
+            // Chubby puppy legs with realistic joints
+            const legGeometry = new THREE.CylinderGeometry(0.18, 0.22, 0.7, 16);
+            const legMaterial = new THREE.MeshPhongMaterial({ color: 0xD2691E });
+            
+            const legPositions = [
+                [0.5, 0.35, -0.35], [0.5, 0.35, 0.35],
+                [-0.3, 0.35, -0.35], [-0.3, 0.35, 0.35]
+            ];
+            
+            const legs = [];
+            legPositions.forEach((pos, index) => {
+                const leg = new THREE.Mesh(legGeometry, legMaterial);
+                leg.position.set(pos[0], pos[1], pos[2]);
+                leg.castShadow = true;
+                dogGroup.add(leg);
+                legs.push(leg);
+            });
+            
+            // Enhanced round paws with toe beans
+            legPositions.forEach(pos => {
+                const pawGroup = new THREE.Group();
+                
+                // Main paw
+                const pawGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+                pawGeometry.scale(1.1, 0.6, 1.1);
+                const pawMaterial = new THREE.MeshPhongMaterial({ color: 0x8B4513 });
+                const paw = new THREE.Mesh(pawGeometry, pawMaterial);
+                paw.castShadow = true;
+                pawGroup.add(paw);
+                
+                // Toe beans
+                for (let i = 0; i < 4; i++) {
+                    const beanGeometry = new THREE.SphereGeometry(0.04, 8, 8);
+                    const beanMaterial = new THREE.MeshPhongMaterial({ color: 0x2F4F4F });
+                    const bean = new THREE.Mesh(beanGeometry, beanMaterial);
+                    const angle = (i / 4) * Math.PI * 2;
+                    bean.position.set(Math.cos(angle) * 0.12, 0.1, Math.sin(angle) * 0.12);
+                    pawGroup.add(bean);
+                }
+                
+                pawGroup.position.set(pos[0], 0.1, pos[2]);
+                dogGroup.add(pawGroup);
+            });
+            
+            // Enhanced white chest marking
+            const chestGeometry = new THREE.SphereGeometry(0.4, 20, 20);
+            chestGeometry.scale(1.0, 1.4, 0.8);
+            const chestMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xFFFFF0,
+                shininess: 10
+            });
+            const chest = new THREE.Mesh(chestGeometry, chestMaterial);
+            chest.position.set(0.3, 0.9, 0);
+            dogGroup.add(chest);
+            
+            // Enhanced white face marking in heart shape
+            const faceMarkGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+            faceMarkGeometry.scale(0.9, 1.6, 0.7);
+            const faceMarkMaterial = new THREE.MeshPhongMaterial({ color: 0xFFFFF0 });
+            const faceMark = new THREE.Mesh(faceMarkGeometry, faceMarkMaterial);
+            faceMark.position.set(0.95, 1.15, 0);
+            dogGroup.add(faceMark);
+            
+            // Add cute spots
+            for (let i = 0; i < 3; i++) {
+                const spotGeometry = new THREE.SphereGeometry(0.08, 12, 12);
+                const spotMaterial = new THREE.MeshPhongMaterial({ color: 0x8B4513 });
+                const spot = new THREE.Mesh(spotGeometry, spotMaterial);
+                spot.position.set(
+                    -0.2 + Math.random() * 0.4,
+                    0.6 + Math.random() * 0.6,
+                    (Math.random() - 0.5) * 0.8
+                );
+                dogGroup.add(spot);
+            }
+            
+            // Store references for enhanced animation
+            dog = {
+                group: dogGroup,
+                body: body,
+                head: head,
+                tail: tail,
+                ears: [leftEar, rightEar],
+                innerEars: [leftInnerEar, rightInnerEar],
+                legs: legs,
+                eyes: [leftEye, rightEye],
+                eyeShines: [leftShine, rightShine, leftSmallShine, rightSmallShine],
+                snout: snout,
+                nose: nose,
+                chest: chest,
+                faceMark: faceMark
+            };
+            
+            scene.add(dogGroup);
+            initializeEnhancedAnimations();
+        }
+        
+        function initializeEnhancedAnimations() {
+            // Store original positions for reset
+            dog.originalPositions = {
+                body: { position: dog.body.position.clone(), rotation: dog.body.rotation.clone() },
+                head: { position: dog.head.position.clone(), rotation: dog.head.rotation.clone() },
+                tail: { position: dog.tail.position.clone(), rotation: dog.tail.rotation.clone() },
+                group: { position: dog.group.position.clone(), rotation: dog.group.rotation.clone() }
+            };
+        }
+        
+        // Enhanced lifelike animations with smooth transitions
+        function performAnimation(intent, animationData) {
+            resetDogPosition();
+            
+            switch (intent) {
+                case 'sit':
+                    animateSit(animationData.duration);
+                    break;
+                case 'jump':
+                    animateJump(animationData.duration);
+                    break;
+                case 'run':
+                    animateRun(animationData.duration);
+                    break;
+                case 'bark':
+                    animateBark(animationData.duration);
+                    break;
+                case 'clap':
+                    animateClap(animationData.duration);
+                    break;
+                case 'dance':
+                    animateDance(animationData.duration);
+                    break;
+                case 'roll':
+                    animateRoll(animationData.duration);
+                    break;
+                case 'sleep':
+                    animateSleep(animationData.duration);
+                    break;
+                case 'happy':
+                    animateHappy(animationData.duration);
+                    break;
+                default:
+                    animateIdle();
+            }
+            
+            // Update activity status
+            document.getElementById('activity-status').textContent = `Activity: ${intent}`;
+            dogPersonality.currentActivity = intent;
+        }
+        
+        function animateSit(duration) {
+            animationStates.currentActivity = 'sitting';
+            
+            // Smooth sitting animation with tail wag
+            const sitAnimation = () => {
+                dog.body.position.y = 0.5;
+                dog.body.rotation.x = 0.3;
+                dog.head.position.y = 1.0;
+                dog.head.rotation.x = -0.2;
+                
+                // Tail wagging while sitting
+                const time = Date.now() * 0.005;
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 3) * 0.4;
+                
+                // Head slight bobbing
+                dog.head.position.y = 1.0 + Math.sin(time * 2) * 0.05;
+            };
+            
+            sitAnimation();
+            setTimeout(() => resetToIdle(), duration);
+        }
+        
+        function animateJump(duration) {
+            animationStates.isJumping = true;
+            let jumpPhase = 0;
+            
+            const jumpAnimation = () => {
+                const time = Date.now() * 0.01;
+                jumpPhase += 0.1;
+                
+                // Realistic jump arc
+                const jumpHeight = Math.sin(jumpPhase) * 2.5;
+                dog.group.position.y = Math.max(0, jumpHeight);
+                
+                // Body stretching during jump
+                dog.body.scale.y = 1 + Math.sin(jumpPhase * 2) * 0.2;
+                
+                // Ears flapping
+                dog.ears[0].rotation.z = -0.7 + Math.sin(time * 5) * 0.3;
+                dog.ears[1].rotation.z = 0.7 + Math.sin(time * 5) * 0.3;
+                
+                // Tail movement
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 4) * 0.5;
+                
+                if (jumpPhase < Math.PI * 3) {
+                    requestAnimationFrame(jumpAnimation);
+                } else {
+                    animationStates.isJumping = false;
+                    resetToIdle();
+                }
+            };
+            
+            jumpAnimation();
+        }
+        
+        function animateRun(duration) {
+            animationStates.isRunning = true;
+            let runTime = 0;
+            
+            const runAnimation = () => {
+                runTime += 0.1;
+                const time = Date.now() * 0.015;
+                
+                // Running in circle
+                const radius = 3;
+                dog.group.position.x = Math.cos(runTime * 0.5) * radius;
+                dog.group.position.z = Math.sin(runTime * 0.5) * radius;
+                dog.group.rotation.y = -runTime * 0.5;
+                
+                // Body bouncing
+                dog.body.position.y = 0.8 + Math.sin(time * 8) * 0.2;
+                
+                // Leg movement simulation
+                dog.legs.forEach((leg, index) => {
+                    const phase = time * 6 + index * Math.PI / 2;
+                    leg.rotation.x = Math.sin(phase) * 0.5;
+                });
+                
+                // Ears flapping wildly
+                dog.ears[0].rotation.z = -0.7 + Math.sin(time * 10) * 0.4;
+                dog.ears[1].rotation.z = 0.7 + Math.sin(time * 10) * 0.4;
+                
+                // Intense tail wagging
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 12) * 0.6;
+                
+                if (runTime < duration / 100) {
+                    requestAnimationFrame(runAnimation);
+                } else {
+                    animationStates.isRunning = false;
+                    resetToIdle();
+                }
+            };
+            
+            runAnimation();
+        }
+        
+        function animateBark(duration) {
+            let barkCount = 0;
+            const maxBarks = 5;
+            
+            const barkAnimation = () => {
+                const time = Date.now() * 0.02;
+                
+                // Head tilting and mouth opening simulation
+                dog.head.rotation.x = -0.1 + Math.sin(time * 15) * 0.3;
+                dog.snout.scale.y = 0.8 + Math.sin(time * 15) * 0.2;
+                
+                // Body bouncing with excitement
+                dog.body.position.y = 0.8 + Math.sin(time * 8) * 0.15;
+                
+                // Vigorous tail wagging
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 10) * 0.7;
+                
+                // Ears perked up
+                dog.ears[0].rotation.x = 0.3;
+                dog.ears[1].rotation.x = 0.3;
+                
+                barkCount++;
+                if (barkCount < maxBarks * 20) {
+                    requestAnimationFrame(barkAnimation);
+                } else {
+                    resetToIdle();
+                }
+            };
+            
+            barkAnimation();
+        }
+        
+        function animateClap(duration) {
+            animationStates.isClapping = true;
+            let clapTime = 0;
+            
+            const clapAnimation = () => {
+                clapTime += 0.1;
+                const time = Date.now() * 0.01;
+                
+                // Sitting position for clapping
+                dog.body.position.y = 0.5;
+                dog.body.rotation.x = 0.3;
+                
+                // Front legs clapping motion
+                const clapPhase = Math.sin(time * 6);
+                dog.legs[0].rotation.z = clapPhase * 0.8;
+                dog.legs[1].rotation.z = -clapPhase * 0.8;
+                dog.legs[0].position.x = 0.5 + clapPhase * 0.2;
+                dog.legs[1].position.x = 0.5 - clapPhase * 0.2;
+                
+                // Happy head bobbing
+                dog.head.position.y = 1.0 + Math.sin(time * 4) * 0.1;
+                
+                // Enthusiastic tail wagging
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 8) * 0.5;
+                
+                if (clapTime < duration / 100) {
+                    requestAnimationFrame(clapAnimation);
+                } else {
+                    animationStates.isClapping = false;
+                    resetToIdle();
+                }
+            };
+            
+            clapAnimation();
+        }
+        
+        function animateDance(duration) {
+            animationStates.isDancing = true;
+            let danceTime = 0;
+            
+            const danceAnimation = () => {
+                danceTime += 0.08;
+                const time = Date.now() * 0.008;
+                
+                // Disco dancing movements
+                dog.group.rotation.y = Math.sin(time * 3) * 0.5;
+                dog.body.position.y = 0.8 + Math.sin(time * 6) * 0.3;
+                dog.body.rotation.z = Math.sin(time * 4) * 0.2;
+                
+                // Head grooving
+                dog.head.rotation.y = Math.sin(time * 5) * 0.3;
+                dog.head.position.y = 1.3 + Math.sin(time * 7) * 0.15;
+                
+                // Legs moving rhythmically
+                dog.legs.forEach((leg, index) => {
+                    const phase = time * 4 + index * Math.PI / 2;
+                    leg.rotation.z = Math.sin(phase) * 0.3;
+                    leg.position.y = 0.35 + Math.sin(phase) * 0.1;
+                });
+                
+                // Wild tail wagging
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 15) * 0.8;
+                dog.tail.rotation.y = Math.sin(time * 8) * 0.3;
+                
+                // Ears bouncing
+                dog.ears[0].rotation.z = -0.7 + Math.sin(time * 6) * 0.3;
+                dog.ears[1].rotation.z = 0.7 + Math.sin(time * 6) * 0.3;
+                
+                if (danceTime < duration / 100) {
+                    requestAnimationFrame(danceAnimation);
+                } else {
+                    animationStates.isDancing = false;
+                    resetToIdle();
+                }
+            };
+            
+            danceAnimation();
+        }
+        
+        function animateRoll(duration) {
+            animationStates.isRolling = true;
+            let rollTime = 0;
+            
+            const rollAnimation = () => {
+                rollTime += 0.15;
+                
+                // Rolling motion
+                dog.group.rotation.z = rollTime;
+                dog.group.position.y = 0.4;
+                
+                // Move side to side while rolling
+                dog.group.position.x = Math.sin(rollTime * 0.5) * 2;
+                
+                // Tail spinning
+                dog.tail.rotation.z = rollTime * 2;
+                
+                if (rollTime < Math.PI * 4) {
+                    requestAnimationFrame(rollAnimation);
+                } else {
+                    animationStates.isRolling = false;
+                    resetToIdle();
+                }
+            };
+            
+            rollAnimation();
+        }
+        
+        function animateSleep(duration) {
+            animationStates.isSleeping = true;
+            
+            const sleepAnimation = () => {
+                // Lying down position
+                dog.body.position.y = 0.2;
+                dog.body.rotation.z = Math.PI / 2;
+                dog.head.position.set(0.3, 0.4, 0);
+                dog.head.rotation.z = Math.PI / 2;
+                
+                // Gentle breathing
+                const time = Date.now() * 0.002;
+                dog.body.scale.y = 1 + Math.sin(time * 2) * 0.05;
+                
+                // Peaceful tail
+                dog.tail.rotation.z = 0.2 + Math.sin(time) * 0.1;
+                
+                // Closed eyes (scale down)
+                dog.eyes[0].scale.y = 0.1;
+                dog.eyes[1].scale.y = 0.1;
+            };
+            
+            sleepAnimation();
+            setTimeout(() => {
+                animationStates.isSleeping = false;
+                dog.eyes[0].scale.y = 1;
+                dog.eyes[1].scale.y = 1;
+                resetToIdle();
+            }, duration);
+        }
+        
+        function animateHappy(duration) {
+            let happyTime = 0;
+            
+            const happyAnimation = () => {
+                happyTime += 0.1;
+                const time = Date.now() * 0.01;
+                
+                // Bouncing with joy
+                dog.group.position.y = Math.sin(time * 8) * 0.3;
+                dog.body.scale.setScalar(1 + Math.sin(time * 6) * 0.1);
+                
+                // Head tilting happily
+                dog.head.rotation.z = Math.sin(time * 4) * 0.2;
+                dog.head.position.y = 1.3 + Math.sin(time * 5) * 0.1;
+                
+                // Exuberant tail wagging
+                dog.tail.rotation.z = 0.8 + Math.sin(time * 12) * 0.8;
+                
+                // Eyes sparkling (shine scaling)
+                dog.eyeShines.forEach((shine, index) => {
+                    shine.scale.setScalar(1 + Math.sin(time * 8 + index) * 0.3);
+                });
+                
+                if (happyTime < duration / 100) {
+                    requestAnimationFrame(happyAnimation);
+                } else {
+                    resetToIdle();
+                }
+            };
+            
+            happyAnimation();
+        }
+        
+        function animateIdle() {
+            // Continuous idle animations for lifelike behavior
+            const idleLoop = () => {
+                if (animationStates.currentActivity === 'idle') {
+                    const time = Date.now() * 0.003;
+                    
+                    // Subtle breathing
+                    animationStates.breathingPhase += 0.02;
+                    dog.body.scale.y = 1 + Math.sin(animationStates.breathingPhase) * 0.03;
+                    
+                    // Gentle tail wagging
+                    animationStates.tailWagPhase += 0.08;
+                    dog.tail.rotation.z = 0.8 + Math.sin(animationStates.tailWagPhase * 2) * 0.3;
+                    
+                    // Occasional ear twitching
+                    if (Math.random() < 0.01) {
+                        dog.ears[Math.floor(Math.random() * 2)].rotation.x += 0.1;
+                        setTimeout(() => {
+                            dog.ears.forEach(ear => ear.rotation.x = 0.5);
+                        }, 200);
+                    }
+                    
+                    // Eye blinking
+                    animationStates.eyeBlinkTimer += 0.02;
+                    if (animationStates.eyeBlinkTimer > 3 + Math.random() * 2) {
+                        blink();
+                        animationStates.eyeBlinkTimer = 0;
+                    }
+                    
+                    // Head looking around occasionally
+                    if (Math.random() < 0.005) {
+                        const lookDirection = (Math.random() - 0.5) * 0.5;
+                        dog.head.rotation.y = lookDirection;
+                        setTimeout(() => {
+                            dog.head.rotation.y = 0;
+                        }, 1000 + Math.random() * 2000);
+                    }
+                    
+                    requestAnimationFrame(idleLoop);
+                }
+            };
+            
+            animationStates.currentActivity = 'idle';
+            idleLoop();
+        }
+        
+        function blink() {
+            // Realistic blinking animation
+            dog.eyes[0].scale.y = 0.1;
+            dog.eyes[1].scale.y = 0.1;
+            
+            setTimeout(() => {
+                dog.eyes[0].scale.y = 1;
+                dog.eyes[1].scale.y = 1;
+            }, 150);
+        }
+        
+        function resetDogPosition() {
+            if (!dog || !dog.originalPositions) return;
+
+            // Reset all transformations to original state
+            dog.group.position.copy(dog.originalPositions.group.position);
+            dog.group.rotation.copy(dog.originalPositions.group.rotation);
+            dog.body.position.copy(dog.originalPositions.body.position);
+            dog.body.rotation.copy(dog.originalPositions.body.rotation);
+            dog.body.scale.set(1, 1, 1);
+            dog.head.position.copy(dog.originalPositions.head.position);
+            dog.head.rotation.copy(dog.originalPositions.head.rotation);
+            dog.head.scale.set(1, 1, 1);
+            dog.tail.position.copy(dog.originalPositions.tail.position);
+            dog.tail.rotation.copy(dog.originalPositions.tail.rotation);
+            dog.tail.scale.set(1, 1, 1);
+
+            // Reset ears, legs, eyes, snout, etc.
+            dog.ears.forEach(ear => {
+            ear.rotation.set(0.5, 0, ear.position.z < 0 ? -0.7 : 0.7);
+            ear.scale.set(1, 1, 1);
+            });
+            dog.innerEars.forEach(innerEar => {
+            innerEar.rotation.set(0.5, 0, innerEar.position.z < 0 ? -0.7 : 0.7);
+            innerEar.scale.set(1, 1, 1);
+            });
+            dog.legs.forEach(leg => {
+            leg.rotation.set(0, 0, 0);
+            leg.position.y = 0.35;
+            leg.scale.set(1, 1, 1);
+            });
+            dog.eyes.forEach(eye => {
+            eye.scale.set(1, 1, 1);
+            });
+            dog.eyeShines.forEach(shine => {
+            shine.scale.set(1, 1, 1);
+            });
+            dog.snout.scale.set(1.5, 0.8, 1.0);
+            dog.nose.scale.set(1, 1, 1);
+            dog.chest.scale.set(1, 1, 1);
+            dog.faceMark.scale.set(0.9, 1.6, 0.7);
+
+            // Reset group position
+            dog.group.position.y = 0;
+            dog.group.position.x = 0;
+            dog.group.position.z = 0;
+            dog.group.rotation.z = 0;
+            dog.group.rotation.y = 0;
+
+            // Reset tail
+            dog.tail.rotation.y = 0;
+            dog.tail.rotation.z = 0.8;
+        }
+
+        function resetToIdle() {
+            resetDogPosition();
+            animationStates.currentActivity = 'idle';
+            animateIdle();
+            document.getElementById('activity-status').textContent = 'Activity: Idle';
+            dogPersonality.currentActivity = 'idle';
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = (window.innerWidth - 400) / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth - 400, window.innerHeight);
+        }
+
+        function changeDogColor(color) {
+            let bodyColor, earColor, chestColor, faceMarkColor;
+            switch (color) {
+            case 'brown':
+                bodyColor = 0xD2691E;
+                earColor = 0xA0522D;
+                chestColor = 0xFFFFF0;
+                faceMarkColor = 0xFFFFF0;
+                break;
+            case 'black':
+                bodyColor = 0x2C2C2C;
+                earColor = 0x1a1a1a;
+                chestColor = 0xF5F5F5;
+                faceMarkColor = 0xF5F5F5;
+                break;
+            case 'white':
+                bodyColor = 0xFFF8DC;
+                earColor = 0xF5F5F5;
+                chestColor = 0xFFF8DC;
+                faceMarkColor = 0xFFF8DC;
+                break;
+            case 'golden':
+                bodyColor = 0xDAA520;
+                earColor = 0xB8860B;
+                chestColor = 0xFFF8DC;
+                faceMarkColor = 0xFFF8DC;
+                break;
+            default:
+                bodyColor = 0xD2691E;
+                earColor = 0xA0522D;
+                chestColor = 0xFFFFF0;
+                faceMarkColor = 0xFFFFF0;
+            }
+            dog.body.material.color.set(bodyColor);
+            dog.head.material.color.set(bodyColor);
+            dog.tail.material.color.set(bodyColor);
+            dog.ears.forEach(ear => ear.material.color.set(earColor));
+            dog.chest.material.color.set(chestColor);
+            dog.faceMark.material.color.set(faceMarkColor);
+        }
+
+        function changeEnvironment(type) {
+            createEnvironment(type);
+        }
+
+        function processTextCommand() {
+            const input = document.getElementById('text-command');
+            const command = input.value.trim();
+            if (!command) return;
+            addChatMessage(command, 'user');
+            input.value = '';
+            handleCommand(command);
+        }
+
+        function quickCommand(cmd) {
+            addChatMessage(cmd, 'user');
+            handleCommand(cmd);
+        }
+
+        function handleCommand(command) {
+            // Simple intent mapping
+            let intent = 'idle';
+            let duration = 2000;
+            let dogReply = "Woof!";
+
+            if (/sit/i.test(command)) {
+            intent = 'sit';
+            duration = 2500;
+            dogReply = "🐶 Sitting pretty!";
+            } else if (/jump/i.test(command)) {
+            intent = 'jump';
+            duration = 2200;
+            dogReply = "🐶 Super jump!";
+            } else if (/run|zoom/i.test(command)) {
+            intent = 'run';
+            duration = 3000;
+            dogReply = "🐶 Zooming around!";
+            } else if (/bark|speak/i.test(command)) {
+            intent = 'bark';
+            duration = 1800;
+            dogReply = "🐶 Bark bark!";
+            } else if (/clap/i.test(command)) {
+            intent = 'clap';
+            duration = 2200;
+            dogReply = "🐶 Clapping paws!";
+            } else if (/dance/i.test(command)) {
+            intent = 'dance';
+            duration = 2800;
+            dogReply = "🐶 Dancing party!";
+            } else if (/roll/i.test(command)) {
+            intent = 'roll';
+            duration = 2500;
+            dogReply = "🐶 Rolling over!";
+            } else if (/sleep/i.test(command)) {
+            intent = 'sleep';
+            duration = 3500;
+            dogReply = "🐶 Sleepy time...";
+            } else if (/happy|amazing|good dog/i.test(command)) {
+            intent = 'happy';
+            duration = 2000;
+            dogReply = "🐶 I'm so happy!";
+            } else {
+            intent = 'idle';
+            duration = 1500;
+            dogReply = "🐶 Woof woof!";
+            }
+
+            performAnimation(intent, { duration });
+            addChatMessage(dogReply, 'dog');
+            updateDogPersonality(intent);
+        }
+
+        function addChatMessage(message, sender) {
+            const chatHistory = document.getElementById('chat-history');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `chat-message ${sender === 'user' ? 'user-message' : 'dog-message'}`;
+            msgDiv.innerHTML = `<div>${message}</div><div class="message-time">${new Date().toLocaleTimeString()}</div>`;
+            chatHistory.appendChild(msgDiv);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function updateDogPersonality(intent) {
+            dogPersonality.interactions++;
+            document.getElementById('interaction-count').textContent = `Interactions: ${dogPersonality.interactions}`;
+            if (intent === 'happy' || intent === 'dance' || intent === 'clap') {
+            dogPersonality.happiness = Math.min(100, dogPersonality.happiness + 5);
+            dogPersonality.mood = 'excited';
+            } else if (intent === 'sleep') {
+            dogPersonality.energy = Math.min(100, dogPersonality.energy + 10);
+            dogPersonality.mood = 'rested';
+            } else if (intent === 'run' || intent === 'jump') {
+            dogPersonality.energy = Math.max(0, dogPersonality.energy - 10);
+            dogPersonality.mood = 'active';
+            } else if (intent === 'idle') {
+            dogPersonality.mood = 'calm';
+            }
+            document.getElementById('energy-status').textContent = `Energy: ${dogPersonality.energy}%`;
+            document.getElementById('mood-status').textContent = `Mood: ${dogPersonality.mood}`;
+            document.getElementById('happiness-bar').style.width = `${dogPersonality.happiness}%`;
+        }
+
+        // Voice recognition
+        function setupVoiceRecognition() {
+            if (!('webkitSpeechRecognition' in window)) return;
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = function () {
+            isListening = true;
+            document.getElementById('voice-btn').classList.add('listening');
+            document.getElementById('voice-indicator').classList.add('active');
+            };
+            recognition.onend = function () {
+            isListening = false;
+            document.getElementById('voice-btn').classList.remove('listening');
+            document.getElementById('voice-indicator').classList.remove('active');
+            };
+            recognition.onresult = function (event) {
+            const transcript = event.results[0][0].transcript;
+            addChatMessage(transcript, 'user');
+            handleCommand(transcript);
+            };
+        }
+
+        function toggleVoiceRecognition() {
+            if (!recognition) return;
+            if (isListening) {
+            recognition.stop();
+            } else {
+            recognition.start();
+            }
+        }
+
+        // Backend connection simulation
+        function connectToBackend() {
+            // Simulate connection
+            setTimeout(() => {
+            isConnectedToBackend = true;
+            document.getElementById('connection-status').textContent = '🟢 Connected to AI';
+            document.getElementById('connection-status').classList.remove('disconnected');
+            }, 1000);
+        }
+
+        // Autonomous idle behavior
+        function startAutonomousBehavior() {
+            setInterval(() => {
+            if (animationStates.currentActivity === 'idle') {
+                // Occasionally perform happy animation
+                if (Math.random() < 0.05) {
+                performAnimation('happy', { duration: 1200 });
+                addChatMessage("🐶 Just feeling happy!", 'dog');
+                updateDogPersonality('happy');
+                }
+            }
+            }, 5000);
+        }
+
+        // Main animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        </script>
+    </body>
+    </html>
